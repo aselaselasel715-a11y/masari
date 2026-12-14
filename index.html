@@ -174,6 +174,15 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 .struck { text-decoration:line-through; color:var(--muted); } .conf summary input[type=checkbox] { width:22px; height:22px; accent-color:var(--primary); flex:none; }
 .errtxt { margin:4px 0 0; font-size:.72rem; white-space:pre-wrap; word-break:break-word; direction:ltr; text-align:left; color:var(--c-bad); max-height:140px; overflow:auto; } .mono { direction:ltr; text-align:start; }
 
+
+.splash .tagline { color:var(--text); opacity:.85; font-size:.98rem; line-height:1.7; margin:0 0 16px; max-width:30ch; }
+.opt { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start; width:100%; padding:14px 18px; border-radius:16px; border:1.5px solid var(--line); background:var(--surface); color:var(--text); font:inherit; cursor:pointer; min-height:68px; transition:transform .15s, border-color .15s, box-shadow .15s; }
+.opt b { font-size:1.05rem; } .opt span { font-size:.84rem; color:var(--muted); font-weight:400; }
+.opt:hover, .opt:focus-visible { border-color:var(--primary); box-shadow:0 4px 16px color-mix(in srgb,var(--primary) 18%,transparent); transform:translateY(-1px); }
+.opt.primary { background:var(--primary); border-color:var(--primary); color:var(--ink); } .opt.primary span { color:var(--ink); opacity:.85; }
+.linkbtn { background:none; border:0; color:var(--primary); font:inherit; font-weight:700; padding:10px; cursor:pointer; text-decoration:underline; text-underline-offset:4px; align-self:center; }
+.splash-form label small { font-weight:400; color:var(--muted); }
+
 </style>
 </head>
 <body>
@@ -998,15 +1007,16 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
       <div class="splash-logo">${U.logo(92)}</div>
       <h1>مساري الأكاديمي</h1><p class="en">MASARI ACADEMIC</p>
       <p class="dept">قسم الأحياء · كلية التربية · جامعة طرابلس</p>
-      ${first ? `<form class="splash-form" id="splash-form">
-          <label for="sp-name">ما اسمك؟ <small>(اختياري)</small></label>
+      ${first ? `<p class="tagline">خطّطي لمسارك الدراسي، وتابعي درجاتك ومعدلك وما تبقى لك، في مكان واحد.</p>
+        <form class="splash-form" id="splash-form">
+          <label for="sp-name">اسمك <small>(اختياري)</small></label>
           <input id="sp-name" name="name" maxlength="60" autocomplete="name" placeholder="مثال: سارة">
           <p class="ask">من أين تبدأين؟</p>
-          <button class="btn primary lg" type="submit">أنا في أول فصل لي بالجامعة</button>
-          <button class="btn soft lg" type="button" data-act="splash-mid">أكملتُ فصولاً دراسية سابقة</button>
-          <button class="btn soft" type="button" data-act="splash-restore">لدي ملف نسخة محفوظة، استعيديه</button>
+          <button class="opt primary" type="submit"><b>أنا في أول فصل لي</b><span>أبدأ من الصفر وأسجّل مقررات فصلي الأول</span></button>
+          <button class="opt" type="button" data-act="splash-mid"><b>أكملتُ فصولاً سابقة</b><span>أُدخل فصولي ودرجاتي وأكمل من حيث وصلت</span></button>
+          <button class="linkbtn" type="button" data-act="splash-restore">لديّ ملف نسخة محفوظة، استعيديه</button>
           <input type="file" id="sp-import" accept="application/json,.json" hidden>
-          <button class="btn ghost" type="button" data-act="splash-sample">جرّبي ببيانات تجريبية</button>
+          
           <p class="fine">تُحفظ بياناتك على هذا الجهاز فقط، وتعمل دون إنترنت بعد التحميل الأول.</p>
         </form>`
         : `<div class="splash-load">${U.bar(100, 'thin')}</div><button class="btn primary lg" data-act="splash-go">متابعة</button>`}
