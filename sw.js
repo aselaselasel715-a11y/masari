@@ -1,5 +1,5 @@
 /* MASARI ACADEMIC — Service Worker: يخزّن ملفات التطبيق بعد أول تحميل ليعمل دون إنترنت */
-const VERSION = 'masari-v1.2.0';
+const VERSION = 'masari-v1.2.1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 
 self.addEventListener('install', e => {
