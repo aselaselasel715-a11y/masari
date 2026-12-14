@@ -1,5 +1,5 @@
 /* MASARI ACADEMIC — Service Worker: يخزّن ملفات التطبيق بعد أول تحميل ليعمل دون إنترنت */
-const VERSION = 'masari-v1.2.1';
+const VERSION = 'masari-v1.3.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // الخطوط: من الكاش أولاً مع تحديث في الخلفية (الخط الاحتياطي يعمل إن لم تتوفر)
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))) {
     e.respondWith(caches.open(VERSION + '-fonts').then(async c => {
       const hit = await c.match(req);
       const net = fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }).catch(() => hit);

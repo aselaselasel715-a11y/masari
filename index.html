@@ -189,6 +189,12 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 
 .logo { display:block; }
 
+.acct { display:flex; flex-direction:column; gap:2px; padding:4px 16px 0; } .acct span { color:var(--muted); font-size:.88rem; word-break:break-all; }
+.cmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0; } .cmp > div { background:var(--surface2); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:4px; min-width:0; } .cmp small { color:var(--muted); }
+@media (max-width:380px) { .cmp { grid-template-columns:1fr; } }
+.card > .btn { margin:0 16px 16px; width:calc(100% - 32px); } .card > .linkbtn { display:block; margin:0 16px 14px; }
+.btn:disabled { opacity:.55; pointer-events:none; }
+
 </style>
 </head>
 <body>
@@ -826,7 +832,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     async hasBackup() { return !!(await db.get('backup-before-import')); },
 
     // نقطة ربط للمزامنة السحابية مستقبلاً: غير مفعلة
-    sync: { enabled: false, note: 'المزامنة السحابية غير منفذة. تُحفظ البيانات على هذا الجهاز فقط.' }
+    sync: { enabled: false, note: 'المزامنة السحابية اختيارية: لا تعمل إلا بعد تسجيل الدخول بحساب Google، وبدونه تبقى البيانات على هذا الجهاز فقط.' }
   };
   M.store = store;
 })();
@@ -1052,9 +1058,10 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
           <button class="opt primary" type="submit"><b>أنا في أول فصل لي</b><span>أبدأ من الصفر وأسجّل مقررات فصلي الأول</span></button>
           <button class="opt" type="button" data-act="splash-mid"><b>أكملتُ فصولاً سابقة</b><span>أُدخل فصولي ودرجاتي وأكمل من حيث وصلت</span></button>
           <button class="linkbtn" type="button" data-act="splash-restore">لديّ ملف نسخة محفوظة، استعيديه</button>
+          <button class="linkbtn" type="button" data-act="splash-google">الدخول بحساب Google لاستعادة بياناتي</button>
           <input type="file" id="sp-import" accept="application/json,.json" hidden>
           
-          <p class="fine">تُحفظ بياناتك على هذا الجهاز فقط، وتعمل دون إنترنت بعد التحميل الأول.</p>
+          <p class="fine">تُحفظ بياناتك على هذا الجهاز، ولا تُرفع إلى السحابة إلا إن سجّلتِ الدخول بحساب Google. يعمل التطبيق دون إنترنت بعد التحميل الأول.</p>
           <p class="credit-line">إعداد الطالبة: أسيل عبد الفتاح عراب</p>
         </form>`
         : `<div class="splash-load">${U.bar(100, 'thin')}</div><button class="btn primary lg" data-act="splash-go">متابعة</button>`}
@@ -1072,6 +1079,10 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
       await M.store.applyImport(parsed); M.store.setSetting('onboarded', true); U.applyTheme(M.store.state.settings.theme); U.applyFont(M.store.state.settings.font);
       U.toast('تمت استعادة بياناتك.', 'success'); finish();
     });
+    M.acts['splash-google'] = async () => {
+      if (!M.cloud) return; const r = await M.cloud.login();
+      if (r && r.ok) { M.store.setSetting('onboarded', true); U.applyTheme(M.store.state.settings.theme); U.applyFont(M.store.state.settings.font); finish(); }
+    };
     M.acts['splash-mid'] = () => {
       const n = U.$('#sp-name').value.trim().slice(0, 60); M.store.commit(s => { if (n) s.profile.name = n; s.settings.onboarded = true; }, true); U.sound.play('tap');
       M.acts['wz-start'](); finish();
@@ -1746,8 +1757,9 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
         <label for="r-bands">سلم التقديرات (اختياري)</label><textarea id="r-bands" name="bands" rows="4" placeholder="سطر لكل تقدير: الحد الأدنى،الرمز،النقاط&#10;مثال: 85,ممتاز,4">${esc(r.gradeBands.map(b => `${b.min},${b.label},${b.points}`).join('\n'))}</textarea>
         <p class="fine">اتركيه فارغاً إن لم يكن لديكِ سلم معتمد.</p>
         <div class="row-btns"><button class="btn primary" type="submit">حفظ القواعد</button><button class="btn ghost" type="button" data-act="rules-reset">استرجاع الافتراضي</button></div></form></section>
+      ${M.cloud ? M.cloud.card() : ''}
       <section class="card"><div class="card-h"><h3>النسخ الاحتياطي</h3></div>
-        <p class="muted pad">بياناتك محفوظة على هذا الجهاز فقط (${esc(M.store.storageMode)}). احفظي نسخة احتياطية بانتظام. المزامنة السحابية غير متوفرة.</p>
+        <p class="muted pad">بياناتك محفوظة على هذا الجهاز فقط (${esc(M.store.storageMode)}). احفظي نسخة احتياطية بانتظام. للمزامنة بين الأجهزة استعملي بطاقة «الحساب والمزامنة» أعلاه.</p>
         <div class="row-btns"><button class="btn primary" data-act="export">${ic('down', 18)} تصدير نسخة</button><button class="btn soft" data-act="import">${ic('up', 18)} استيراد نسخة</button></div>
         <input type="file" id="importfile" accept="application/json,.json" hidden></section>
       <section class="card"><div class="card-h"><h3>البيانات التجريبية</h3></div>
@@ -1793,7 +1805,7 @@ ${confCard}
   };
   M.acts['import'] = () => U.$('#importfile').click();
   M.acts['sample-remove'] = async () => { if (await U.confirm({ title: 'حذف البيانات التجريبية', msg: 'ستُحذف كل العناصر الموسومة «تجريبي» فقط. بياناتك الحقيقية تبقى.', ok: 'حذف', danger: true })) { M.store.removeSample(); curSem = null; pick = null; U.toast('تم حذف البيانات التجريبية.', 'info'); } };
-  M.acts['reset-all'] = async () => { if (await U.confirm({ title: 'مسح كل البيانات', msg: 'سيُمحى كل شيء على هذا الجهاز. صدّري نسخة احتياطية أولاً إن أردتِ.', ok: 'مسح الكل', danger: true })) { await M.store.resetAll(); curSem = null; pick = null; U.toast('تم مسح البيانات.', 'info'); } };
+  M.acts['reset-all'] = async () => { if (await U.confirm({ title: 'مسح كل البيانات', msg: 'سيُمحى كل شيء على هذا الجهاز. صدّري نسخة احتياطية أولاً إن أردتِ.' + (M.cloud && M.cloud.isSignedIn() ? ' نسختك المحفوظة في حسابك لا تُحذف، ويمكنك استعادتها بالمزامنة.' : ''), ok: 'مسح الكل', danger: true })) { await M.store.resetAll(); curSem = null; pick = null; U.toast('تم مسح البيانات.', 'info'); } };
   M.acts['rules-reset'] = async () => { if (await U.confirm({ title: 'استرجاع الافتراضي', msg: 'ستعود قواعد الدرجات والتسجيل إلى القيم الافتراضية.', ok: 'استرجاع' })) { M.store.commit(s => { s.rules = JSON.parse(JSON.stringify(D.DEFAULT_RULES)); }); U.toast('تم الاسترجاع.', 'success'); } };
 })();
 
@@ -2035,6 +2047,206 @@ ${confCard}
   };
 })();
 
+/* MASARI ACADEMIC — الحساب والمزامنة السحابية (Firebase: دخول Google + Firestore)
+   التطبيق يعمل كاملاً دون حساب. خدمة Firebase لا تُحمَّل إلا عند أول دخول، ثم تُحمَّل في الخلفية إن كان الحساب مسجّلاً.
+   قاعدة البيانات: users/{uid} (قواعد الأمان تسمح لكل مستخدمة بوثيقتها فقط). */
+(function () {
+  'use strict';
+  const M = window.Masari, U = M.ui, S = M.store, esc = U.esc;
+
+  const FIREBASE = {
+    apiKey: 'AIzaSyBMPcDY4F3atO0saOWYZ5CYmSDQUhG8JjA',
+    authDomain: 'masari-academic.firebaseapp.com',
+    projectId: 'masari-academic',
+    storageBucket: 'masari-academic.firebasestorage.app',
+    messagingSenderId: '713203161499',
+    appId: '1:713203161499:web:420b1e66e5d8f88383a93e'
+  };
+  const BASE = 'https://www.gstatic.com/firebasejs/13.5.0/';
+  const KEY = 'masari.cloud';           // حالة المزامنة على هذا الجهاز
+  const MAX_JSON = 900000;              // حد وثيقة Firestore ≈ 1MB
+
+  let api = null, sdkP = null, user = null, busy = false, reconciling = false, upTimer = null, lastVisit = 0;
+  let lastError = '';
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* */ } };
+  const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return String(h >>> 0); };
+  const stateHash = () => { const d = JSON.parse(JSON.stringify(S.state)); if (d.meta) delete d.meta.updatedAt; return hash(JSON.stringify(d)); };
+  const hasData = s => !!(s.semesters.length || s.regs.length || s.tasks.length || s.notes.length || s.events.length || s.lectures.length || (s.profile && s.profile.name));
+  const refresh = () => { try { S.emit(); } catch (e) { /* */ } };
+  const when = ts => { try { return new Date(ts).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return new Date(ts).toISOString(); } };
+
+  // ── تحميل خدمة Firebase عند الحاجة فقط
+  function sdk() {
+    if (sdkP) return sdkP;
+    sdkP = (async () => {
+      const [appM, authM, fsM] = await Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js')]);
+      const app = appM.initializeApp(FIREBASE);
+      const a = {
+        auth: authM.getAuth(app), db: fsM.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }),
+        GoogleAuthProvider: authM.GoogleAuthProvider, signInWithPopup: authM.signInWithPopup, signInWithRedirect: authM.signInWithRedirect,
+        getRedirectResult: authM.getRedirectResult, onAuthStateChanged: authM.onAuthStateChanged, signOut: authM.signOut,
+        doc: fsM.doc, getDoc: fsM.getDoc, setDoc: fsM.setDoc, deleteDoc: fsM.deleteDoc
+      };
+      api = a; return a;
+    })();
+    sdkP.catch(() => { sdkP = null; });
+    return sdkP;
+  }
+  const ref = () => api.doc(api.db, 'users', user.uid);
+
+  const friendly = e => {
+    const c = (e && e.code) || '';
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
+    if (c === 'auth/unauthorized-domain') return 'هذا الرابط غير مسموح له بالدخول في إعدادات Firebase.';
+    if (c === 'auth/network-request-failed' || c === 'unavailable' || /network|offline|Failed to fetch|import/i.test((e && e.message) || '')) return 'تعذّر الاتصال. تأكدي من الإنترنت وأعيدي المحاولة.';
+    if (c === 'permission-denied') return 'لا توجد صلاحية للحفظ. تحقق صاحبة التطبيق من قواعد الأمان.';
+    if (e && e.message === 'size') return 'حجم البيانات أكبر من الحد المسموح للمزامنة.';
+    return 'حدث خطأ في الحساب. أعيدي المحاولة لاحقاً.';
+  };
+
+  // ── القراءة والكتابة
+  async function pull() { const snap = await api.getDoc(ref()); return snap.exists() ? snap.data() : null; }
+  async function push(first) {
+    const exp = S.exportData(); const json = JSON.stringify(exp.data);
+    if (json.length > MAX_JSON) throw new Error('size');
+    const now = Date.now();
+    const payload = { v: 1, updatedAt: now, lastSeen: now, deviceId: S.state.meta.deviceId, name: user.displayName || '', email: user.email || '', counts: S.countsOf(S.state), appVersion: M.config.version, data: json };
+    if (first) payload.firstSeen = now;
+    await api.setDoc(ref(), payload, { merge: true });
+    save({ uid: user.uid, remoteAt: now, hash: stateHash(), created: true, lastSync: now });
+  }
+  async function touch() { const now = Date.now(); await api.setDoc(ref(), { lastSeen: now }, { merge: true }); const sv = load(); sv.lastSync = now; save(sv); }
+  async function applyRemote(doc) {
+    const parsed = S.parseImport(JSON.stringify({ app: 'masari-academic', schemaVersion: S.exportData().schemaVersion, data: JSON.parse(doc.data) }));
+    if (!parsed.ok) throw new Error('bad-remote');
+    await S.applyImport(parsed);
+    U.applyTheme(S.state.settings.theme); if (U.applyFont) U.applyFont(S.state.settings.font);
+    save({ uid: user.uid, remoteAt: doc.updatedAt, hash: stateHash(), created: true, lastSync: Date.now() });
+  }
+
+  function askConflict(remote) {
+    return new Promise(res => {
+      let done = false; const rc = remote.counts || {}, lc = S.countsOf(S.state);
+      const el = U.sheet({
+        title: 'أي البيانات تعتمدين؟', noFocus: true,
+        body: `<p class="confirm-msg">وجدنا بيانات في حسابك وبيانات مختلفة على هذا الجهاز.</p>
+          <div class="cmp"><div><b>في حسابك</b><span>${rc.semesters || 0} فصول · ${rc.regs || 0} مقررات</span><small>آخر تحديث: ${esc(when(remote.updatedAt))}</small></div>
+          <div><b>على هذا الجهاز</b><span>${lc.semesters} فصول · ${lc.regs} مقررات</span><small>لم تُرفع بعد</small></div></div>
+          <p class="muted">عند اختيار بيانات الحساب تُحفظ نسخة احتياطية من بيانات هذا الجهاز ويمكن استعادتها من الإعدادات.</p>`,
+        footer: `<button class="btn primary" data-pick="remote">استخدام بيانات الحساب</button><button class="btn soft" data-pick="local">رفع بيانات هذا الجهاز</button>`,
+        onClose: () => { if (!done) res(null); }
+      });
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; done = true; U.closeSheet(); res(b.dataset.pick); });
+    });
+  }
+
+  // ── المطابقة بين الجهاز والسحابة
+  async function reconcile(interactive) {
+    if (!user || !api || reconciling) return 'busy';
+    reconciling = true; busy = true; lastError = ''; refresh();
+    try {
+      const saved = load(), remote = await pull(), local = S.state, same = saved.uid === user.uid;
+      if (!remote) { await push(true); return 'pushed'; }
+      const dirty = !same || saved.hash !== stateHash(), remoteNewer = !same || saved.remoteAt !== remote.updatedAt;
+      if (!hasData(local)) { await applyRemote(remote); if (interactive) U.toast('تمت استعادة بياناتك من الحساب.', 'success'); return 'pulled'; }
+      if (same && !remoteNewer) { if (dirty) { await push(false); return 'pushed'; } await touch(); return 'ok'; }
+      if (same && remoteNewer && !dirty) { await applyRemote(remote); U.toast('تم تحديث بياناتك من حسابك.', 'success'); return 'pulled'; }
+      const pick = await askConflict(remote);
+      if (pick === 'remote') { await applyRemote(remote); U.toast('تم اعتماد بيانات الحساب.', 'success'); return 'pulled'; }
+      if (pick === 'local') { await push(false); U.toast('تم رفع بيانات هذا الجهاز.', 'success'); return 'pushed'; }
+      lastError = 'conflict'; return 'conflict';
+    } catch (e) { lastError = friendly(e) || ''; if (interactive && lastError) U.toast(lastError, 'error'); console.warn('cloud', e); return 'error'; }
+    finally { reconciling = false; busy = false; refresh(); }
+  }
+
+  // رفع تلقائي بعد كل تعديل (مع التحقق من أن الحساب لم يتغير من جهاز آخر)
+  function scheduleUpload() {
+    if (!user || !api) return; clearTimeout(upTimer);
+    upTimer = setTimeout(async () => {
+      if (!navigator.onLine || reconciling) return;
+      const saved = load(); if (saved.uid === user.uid && saved.hash === stateHash()) return;
+      try {
+        reconciling = true; const remote = await pull(); reconciling = false;
+        if (remote && saved.uid === user.uid && remote.updatedAt !== saved.remoteAt) { await reconcile(false); return; }
+        if (!hasData(S.state)) return;
+        reconciling = true; await push(!remote); lastError = ''; reconciling = false; refresh();
+      } catch (e) { reconciling = false; lastError = friendly(e) || ''; }
+    }, 4000);
+  }
+
+  // ── الأوامر
+  async function login() {
+    if (busy) return { ok: false };
+    busy = true; refresh();
+    try {
+      const a = await sdk();
+      const provider = new a.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+      try { const r = await a.signInWithPopup(a.auth, provider); user = r.user; }
+      catch (e) {
+        if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) { try { localStorage.setItem('masari.cloud.redirect', '1'); } catch (x) { /* */ } await a.signInWithRedirect(a.auth, provider); return { ok: false, redirect: true }; }
+        throw e;
+      }
+      try { localStorage.setItem('masari.cloud.on', '1'); } catch (x) { /* */ }
+      busy = false; const r = await reconcile(true);
+      return { ok: r !== 'error' && r !== 'conflict', result: r };
+    } catch (e) { const m = friendly(e); if (m) U.toast(m, 'error'); lastError = m || ''; return { ok: false }; }
+    finally { busy = false; refresh(); }
+  }
+  async function logout() {
+    try { if (api) await api.signOut(api.auth); } catch (e) { /* */ }
+    user = null; save({}); try { localStorage.removeItem('masari.cloud.on'); } catch (x) { /* */ } lastError = ''; clearTimeout(upTimer); refresh(); U.toast('تم تسجيل الخروج. بياناتك ما زالت على هذا الجهاز.', 'success');
+  }
+  async function removeCloud() {
+    if (!user) return;
+    if (!(await U.confirm({ title: 'حذف بياناتي من السحابة', msg: 'ستُحذف نسخة بياناتك المحفوظة في الحساب. تبقى بيانات هذا الجهاز كما هي، ويمكنك رفعها مجدداً لاحقاً.', ok: 'حذف من السحابة', danger: true }))) return;
+    try { busy = true; refresh(); await api.deleteDoc(ref()); const sv = load(); delete sv.remoteAt; delete sv.created; sv.hash = ''; save(sv); U.toast('حُذفت بياناتك من السحابة.', 'success'); }
+    catch (e) { const m = friendly(e); if (m) U.toast(m, 'error'); }
+    finally { busy = false; refresh(); }
+  }
+
+  // ── الواجهة (تظهر في الإعدادات)
+  function card() {
+    const sv = load();
+    if (user) {
+      return `<section class="card"><div class="card-h"><h3>الحساب والمزامنة</h3></div>
+        <div class="acct"><b>${esc(user.displayName || 'حسابي')}</b><span dir="ltr">${esc(user.email || '')}</span></div>
+        <p class="muted pad">${busy ? 'جارٍ المزامنة…' : (lastError === 'conflict' ? 'يوجد اختلاف بين بيانات الجهاز والحساب. اضغطي «مزامنة الآن» لتختاري.' : (lastError ? esc(lastError) : (sv.lastSync ? 'آخر مزامنة: ' + esc(when(sv.lastSync)) : 'لم تتم مزامنة بعد.')))}</p>
+        <div class="row-btns"><button class="btn soft" data-act="cloud-sync" ${busy ? 'disabled' : ''}>مزامنة الآن</button><button class="btn ghost" data-act="cloud-logout">تسجيل الخروج</button></div>
+        <button class="linkbtn" data-act="cloud-delete">حذف بياناتي من السحابة</button></section>`;
+    }
+    return `<section class="card"><div class="card-h"><h3>الحساب والمزامنة</h3></div>
+      <p class="muted pad">سجّلي الدخول بحساب Google لحفظ بياناتك سحابياً واستعادتها على أي جهاز. بدون حساب يعمل التطبيق كاملاً وتبقى بياناتك على هذا الجهاز.</p>
+      <p class="muted pad fine">عند الدخول تُحفظ بياناتك الدراسية مع اسمك وبريدك في خدمة Firebase التابعة للتطبيق، وتُستعمل للمزامنة وإحصاء المشتركات فقط.</p>
+      ${lastError && lastError !== 'conflict' ? `<p class="muted pad">${esc(lastError)}</p>` : ''}
+      <button class="btn primary" data-act="cloud-login" ${busy ? 'disabled' : ''}>${busy ? 'جارٍ الدخول…' : 'الدخول بحساب Google'}</button></section>`;
+  }
+
+  M.acts['cloud-login'] = () => { login(); };
+  M.acts['cloud-sync'] = () => { reconcile(true); };
+  M.acts['cloud-logout'] = () => { logout(); };
+  M.acts['cloud-delete'] = () => { removeCloud(); };
+
+  // ── التشغيل: لا شيء يُحمَّل إن لم تكن مسجّلة من قبل
+  async function init() {
+    const saved = load(); let redirecting = false; try { redirecting = !!localStorage.getItem('masari.cloud.redirect'); } catch (e) { /* */ }
+    let on = false; try { on = !!localStorage.getItem('masari.cloud.on'); } catch (e) { /* */ }
+    if (!saved.uid && !redirecting && !on) return;
+    try {
+      const a = await sdk();
+      if (redirecting) { try { localStorage.removeItem('masari.cloud.redirect'); const r = await a.getRedirectResult(a.auth); if (r && r.user) { user = r.user; try { localStorage.setItem('masari.cloud.on', '1'); } catch (x) { /* */ } refresh(); reconcile(true); } } catch (e) { const m = friendly(e); if (m) lastError = m; } }
+      a.onAuthStateChanged(a.auth, u => { const first = !user; user = u || null; refresh(); if (u && first && !reconciling && navigator.onLine) reconcile(false); });
+    } catch (e) { /* بلا إنترنت: يبقى التطبيق محلياً */ }
+  }
+  S.subscribe(scheduleUpload);
+  const origFlush = S.flush.bind(S); S.flush = async function () { const r = await origFlush(); scheduleUpload(); return r; };
+  window.addEventListener('online', () => { if (user) reconcile(false); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - lastVisit > 60000) { lastVisit = Date.now(); reconcile(false); } });
+
+  M.cloud = { card, init, login, logout, reconcile, isSignedIn: () => !!user };
+})();
+
 /* MASARI ACADEMIC — الموجّه والتنقل وتشغيل التطبيق */
 (function () {
   const M = window.Masari = window.Masari || {};
@@ -2115,6 +2327,7 @@ ${confCard}
     // الشاشة تنتهي ثم يبدأ العرض
     const wait = setInterval(() => { if (U.$('#splash').hidden) { clearInterval(wait); } }, 200);
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) { navigator.serviceWorker.register('sw.js').catch(() => { /* اختياري */ }); }
+    if (M.cloud) M.cloud.init();
     window.addEventListener('online', () => U.toast('عاد الاتصال بالإنترنت.', 'info'));
     window.addEventListener('offline', () => U.toast('أنتِ دون إنترنت. التطبيق يعمل ولا تضيع بياناتك.', 'info'));
   }
