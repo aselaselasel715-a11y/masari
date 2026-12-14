@@ -183,6 +183,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 .linkbtn { background:none; border:0; color:var(--primary); font:inherit; font-weight:700; padding:10px; cursor:pointer; text-decoration:underline; text-underline-offset:4px; align-self:center; }
 .splash-form label small { font-weight:400; color:var(--muted); }
 
+.credit-line { text-align:center; font-size:.85rem; font-weight:700; color:var(--primary); margin-top:4px; } .credit b { color:var(--primary); }
+
 </style>
 </head>
 <body>
@@ -192,7 +194,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 <div id="sheet-root"></div>
 <noscript><p style="padding:24px;font-family:sans-serif">يحتاج التطبيق إلى تفعيل جافاسكربت.</p></noscript>
 <script>
-(function () { const G = (typeof window !== 'undefined') ? window : globalThis; const M = G.Masari = G.Masari || {}; M.config = { dev: false, build: 'student', version: '1.1.0' }; })();
+(function () { const G = (typeof window !== 'undefined') ? window : globalThis; const M = G.Masari = G.Masari || {}; M.config = { dev: false, build: 'student', version: '1.2.0' }; })();
 
 /* MASARI ACADEMIC — بيانات الدليل الأكاديمي (قسم الأحياء، كلية التربية، جامعة طرابلس — خريف 2025)
    المصدر: دليل قسم الأحياء، الصفحات 15–19. لا تُضاف هنا أي بيانات من خارج الدليل.
@@ -1018,6 +1020,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
           <input type="file" id="sp-import" accept="application/json,.json" hidden>
           
           <p class="fine">تُحفظ بياناتك على هذا الجهاز فقط، وتعمل دون إنترنت بعد التحميل الأول.</p>
+          <p class="credit-line">إعداد الطالبة: أسيل عبد الفتاح عراب</p>
         </form>`
         : `<div class="splash-load">${U.bar(100, 'thin')}</div><button class="btn primary lg" data-act="splash-go">متابعة</button>`}
     </div>`;
@@ -1711,7 +1714,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
         <p class="muted pad">${s.sampleLoaded ? 'البيانات التجريبية محمّلة وموسومة بكلمة «تجريبي».' : 'يمكنك تحميل بيانات تجريبية لتجربة التطبيق.'}</p>
         <div class="row-btns">${s.sampleLoaded ? `<button class="btn soft" data-act="sample-remove">حذف البيانات التجريبية</button>` : `<button class="btn soft" data-act="load-sample">تحميل بيانات تجريبية</button>`}<button class="btn danger ghost" data-act="reset-all">مسح كل بياناتي</button></div></section>
 ${confCard}
-      <section class="card about"><div class="card-h"><h3>عن التطبيق</h3></div><p class="muted pad">مساري الأكاديمي — الإصدار 1.0. المصدر: ${esc(D.SOURCE)}. تطبيق غير رسمي، فالمرجع النهائي هو القسم.</p><p class="fine pad">${esc(M.store.sync.note)}</p></section>`;
+      <section class="card about"><div class="card-h"><h3>عن التطبيق</h3></div><p class="muted pad credit"><b>إعداد الطالبة: أسيل عبد الفتاح عراب</b></p><p class="muted pad">مساري الأكاديمي — الإصدار ${esc(M.config.version)}. المصدر: ${esc(D.SOURCE)}. تطبيق غير رسمي، فالمرجع النهائي هو القسم.</p><p class="fine pad">${esc(M.store.sync.note)}</p></section>`;
     },
     after(root) {
       U.$('#rulesf', root).addEventListener('submit', e => {
