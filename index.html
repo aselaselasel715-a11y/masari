@@ -255,12 +255,12 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     c('EPsy201', 'ت ن 201', 'EPsy 201', 'طرق التدريس العامة', 'General Teaching Methods', 2, 'college', ['EPsy101'], { prereqRaw: 'ت ن 101' }),
     c('EPsy202', 'ت ن 202', 'EPsy 202', 'أسس مناهج', 'Basics of Curriculums', 2, 'college', ['EPsy200'], { prereqRaw: 'ت ن 200' }),
     c('EPsy203', 'ت ن 203', 'EPsy 203', 'علم النفس التربوي', 'Educational Psychology', 2, 'college', ['EPsy200'], { prereqRaw: 'ت ن 200' }),
-    c('EPsy301', 'ت ن 301', 'EPsy 301', 'طرق بحث', 'Research Methods', 2, 'college', []),
+    c('EPsy301', 'ت ن 301', 'EPsy 301', 'طرق بحث', 'Research Methods', 2, 'college', [], { minSem: 5 }),
     c('EPsy302', 'ت ن 302', 'EPsy 302', 'قياس وتقويم', 'Measurements and Evaluation', 2, 'college', ['EPsy200'], { prereqRaw: 'ت ن 200' }),
     c('EPsy303', 'ت ن 303', 'EPsy 303', 'وسائل تعليمية', 'Teaching (Learning) Aids', 2, 'college', ['EPsy100', 'EPsy101'], { prereqRaw: 'ت ن 100، ت ن 101' }),
     c('EPsy401', 'ت ن 401', 'EPsy 401', 'صحة النفسية', 'Psychological Health', 2, 'college', ['EPsy302'], { prereqRaw: 'ت ن 302' }),
     c('EPsy420', 'ت ن 402', 'EPsy 420', 'تربية عملي', 'Student Teaching', 4, 'college', ['Bio437', 'EPsy302', 'EPsy303'],
-      { prereqRaw: 'تطبيقات تدريسية، ت ن 302، ت ن 303', aliases: ['ت ن 420'] }),
+      { prereqRaw: 'تطبيقات تدريسية، ت ن 302، ت ن 303', afterCat: 'college', aliases: ['ت ن 420'] }),
 
     // ── متطلبات القسم (91 وحدة / 31 مقرراً)
     c('Geo113', 'ج و 113', 'Geo 113', 'جيولوجيا عامة', 'General Geology', 3, 'department', []),
@@ -433,7 +433,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     COURSES.forEach(c => {
       const p = per[c.id];
       p.missing = c.prereq.filter(q => !passed.has(q));
-      p.status = passed.has(c.id) ? 'passed' : registered.has(c.id) ? 'registered' : failed.has(c.id) ? 'failed' : (p.missing.length ? 'closed' : 'available');
+      p.catMissing = c.afterCat ? COURSES.filter(x => x.cat === c.afterCat && x.id !== c.id && !passed.has(x.id)).map(x => x.id) : [];
+      p.status = passed.has(c.id) ? 'passed' : registered.has(c.id) ? 'registered' : failed.has(c.id) ? 'failed' : (p.missing.length || p.catMissing.length ? 'closed' : 'available');
       const done = p.records.filter(x => x.res.complete);
       p.last = done.length ? done[done.length - 1].res : null;
       p.best = done.length ? Math.max(...done.map(x => x.res.pct)) : null;
@@ -476,16 +477,30 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
       const tag = `${c.code} ${c.name}`;
       if (passed.has(id)) { (exempt ? warnings : errors).push(`${tag}: مجتاز سابقاً.`); return; }
       if (elsewhere.has(id)) errors.push(`${tag}: مسجل في فصل آخر ولم تُرصد نتيجته.`);
-      const missing = c.prereq.filter(q => !passed.has(q));
-      if (missing.length && !exempt && (sem.overrides || []).includes(id)) {
-        warnings.push(`${tag}: مفتوح بالتجاوز رغم عدم استيفاء (${missing.map(q => byId[q].code).join('، ')}).`);
-      } else if (missing.length) {
-        const txt = `${tag}: لم تُستوفَ المتطلبات (${missing.map(q => byId[q].code).join('، ')}).`;
-        (exempt ? warnings : errors).push(txt);
+      const bl = L.blockers(state, semId, id);
+      if (bl.any) {
+        const ov = !exempt && (sem.overrides || []).includes(id);
+        if (ov) warnings.push(`${tag}: مفتوح بالتجاوز رغم عدم استيفاء ${bl.reasons.join('، ')}.`);
+        else (exempt ? warnings : errors).push(`${tag}: لم تُستوفَ ${bl.reasons.join('، ')}.`);
       }
       if (failedBefore.has(id) && !passed.has(id)) warnings.push(`${tag}: سبق الرسوب فيه.`);
     });
     return { ok: errors.length === 0, units, errors, warnings };
+  };
+
+  // ترتيب الفصل (الأول، الثاني…) حسب وقت الإنشاء
+  L.semOrdinal = (state, semId) => state.semesters.slice().sort((a, b) => a.createdAt - b.createdAt).findIndex(s => s.id === semId) + 1;
+  // موانع تسجيل مقرر في فصل: متطلبات سابقة، إتمام فئة (التربية العملي)، وحد أدنى لرقم الفصل (طرق البحث)
+  L.blockers = (state, semId, courseId) => {
+    const c = byId[courseId]; const passed = passedSetFrom(state, semId); const sem = state.semesters.find(s => s.id === semId) || {};
+    const missing = c.prereq.filter(q => !passed.has(q));
+    const catMissing = c.afterCat ? COURSES.filter(x => x.cat === c.afterCat && x.id !== c.id && !passed.has(x.id)).map(x => x.id) : [];
+    const gate = c.minSem && !sem.exempt && L.semOrdinal(state, semId) < c.minSem ? c.minSem : 0;
+    const reasons = [];
+    if (missing.length) reasons.push(`المتطلبات (${missing.map(q => byId[q].code).join('، ')})`);
+    if (catMissing.length) reasons.push(`إتمام المواد التربوية (متبقٍ ${catMissing.length})`);
+    if (gate) reasons.push(`لا يُسجَّل قبل الفصل ${gate}`);
+    return { missing, catMissing, gate, reasons, any: reasons.length > 0 };
   };
 
   // ── المتوسطات
@@ -1399,12 +1414,12 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     const approved = sem.state === 'approved';
     return D.COURSES.filter(c => (rcat === 'all' || c.cat === rcat) && (!q || (c.code + c.codeEn + c.name).replace(/\s+/g, '').includes(q))).map(c => {
       const per = st.per[c.id]; const mine = pick.has(c.id);
-      const passed = st.passed.has(c.id) && !mine; const missing = per.missing;
+      const passed = st.passed.has(c.id) && !mine; const bl = L.blockers(S(), sem.id, c.id); const missing = bl.reasons;
       const ov = (sem.overrides || []).includes(c.id);
-      const locked = (passed || (missing.length && !sem.exempt && !ov)) && !mine;
-      const why = passed ? 'مجتاز' : missing.length ? 'يتطلب: ' + missing.map(m => L.course(m).code).join('، ') : '';
+      const locked = (passed || (bl.any && !sem.exempt && !ov)) && !mine;
+      const why = passed ? 'مجتاز' : bl.any ? 'يتطلب: ' + missing.join('، ') : '';
       return `<label class="pick ${mine ? 'on' : ''} ${locked ? 'locked' : ''}"><input type="checkbox" data-act-change="reg-pick" data-id="${c.id}" ${mine ? 'checked' : ''} ${locked || approved ? 'disabled' : ''} aria-label="${esc(c.name)}">
-        <span class="box">${ic('check', 14)}</span><span class="crow-main"><b>${esc(c.name)}</b><small>${esc(c.code)} · ${c.units} وحدة${why ? ' · ' + esc(why) : ''}${ov && missing.length ? ' · بالتجاوز' : ''}${c.unresolved.length ? ' · ⚠ متطلب غير مطابق' : ''}</small></span>${locked ? ic(passed ? 'check' : 'lock', 16) : ''}${locked && !passed && !approved ? `<button type="button" class="ovbtn" data-act="reg-override" data-id="${c.id}">تجاوز</button>` : ''}</label>`;
+        <span class="box">${ic('check', 14)}</span><span class="crow-main"><b>${esc(c.name)}</b><small>${esc(c.code)} · ${c.units} وحدة${why ? ' · ' + esc(why) : ''}${ov && bl.any ? ' · بالتجاوز' : ''}${c.unresolved.length ? ' · ⚠ متطلب غير مطابق' : ''}</small></span>${locked ? ic(passed ? 'check' : 'lock', 16) : ''}${locked && !passed && !approved ? `<button type="button" class="ovbtn" data-act="reg-override" data-id="${c.id}">تجاوز</button>` : ''}</label>`;
     }).join('') || U.empty('لا توجد مقررات مطابقة.', 'search');
   }
   M.pages.register = {
@@ -1447,8 +1462,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
   };
   M.acts['reg-override'] = async el => {
     const sem = currentSem(); if (!sem || sem.state === 'approved') return; const id = el.dataset.id; const c = L.course(id);
-    const miss = L.computeStatuses(S()).per[id].missing.map(m => L.course(m).code).join('، ');
-    if (!(await U.confirm({ title: 'فتح المقرر بالتجاوز', msg: `«${c.name}» يتطلب ${miss} ولم يُسجَّل ناجحاً. سيُفتح لك هذا المقرر في هذا الفصل مع تنبيه. تأكدي من موافقة القسم على ذلك.`, ok: 'فتح بالتجاوز' }))) return;
+    const miss = L.blockers(S(), sem.id, id).reasons.join('، ');
+    if (!(await U.confirm({ title: 'فتح المقرر بالتجاوز', msg: `«${c.name}» لم تُستوفَ له: ${miss}. سيُفتح لك هذا المقرر في هذا الفصل مع تنبيه. تأكدي من موافقة القسم على ذلك.`, ok: 'فتح بالتجاوز' }))) return;
     M.store.commit(s => { const x = s.semesters.find(q => q.id === sem.id); x.overrides = (x.overrides || []).filter(v => v !== id).concat(id); }, true);
     M.changes['reg-pick']({ checked: true, dataset: { id } }); U.toast('تم فتح المقرر بالتجاوز.', 'info');
   };
