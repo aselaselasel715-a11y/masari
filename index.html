@@ -204,6 +204,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 .sp-alt { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .sp-alt .btn { min-height:46px; } .sp-alt .btn:only-child { grid-column:1/-1; }
 .sp-foot { margin-top:16px; text-align:center; } .sp-foot .fine { margin:0 0 8px; line-height:1.7; } .sp-foot .credit-line { margin:0; }
 .ovbtn { border:1px solid var(--primary); color:var(--primary); background:transparent; border-radius:10px; padding:4px 10px; font-size:.78rem; flex:none; cursor:pointer; opacity:1; } .pick.locked .ovbtn { pointer-events:auto; }
+.notice.warn { background:color-mix(in srgb,var(--c-wait) 16%,var(--surface)); align-items:center; flex-wrap:wrap; } .notice.ann { background:var(--soft); }
+.notice .linkbtn { padding:4px 6px; } .help h4 { margin:14px 0 4px; color:var(--primary); } .help p { margin:0 0 6px; line-height:1.8; font-size:.92rem; }
 
 </style>
 </head>
@@ -1151,6 +1153,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
         <li><a href="#grades">سجّلي درجاتك عند ظهورها</a></li><li><a href="#tasks">أضيفي مهامك ومواعيدك</a></li></ol>
         <div class="row-btns pad"><button class="btn primary" data-act="start-new">أنا في أول فصل</button><button class="btn soft" data-act="wz-start">أكملتُ فصولاً سابقة</button></div>
         <button class="btn ghost" data-act="load-sample">${ic('flask', 18)} عرض بيانات تجريبية</button></section>` : ''}
+      ${M.extras ? M.extras.banners() : ''}
       ${examNotice(st, today)}
       <section class="tiles">
         <a class="tile" href="#courses"><b>${sm.passedCount}</b><span>مقرر مجتاز</span></a>
@@ -1809,6 +1812,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
         <p class="muted pad">${s.sampleLoaded ? 'البيانات التجريبية محمّلة وموسومة بكلمة «تجريبي».' : 'يمكنك تحميل بيانات تجريبية لتجربة التطبيق.'}</p>
         <div class="row-btns">${s.sampleLoaded ? `<button class="btn soft" data-act="sample-remove">حذف البيانات التجريبية</button>` : `<button class="btn soft" data-act="load-sample">تحميل بيانات تجريبية</button>`}<button class="btn danger ghost" data-act="reset-all">مسح كل بياناتي</button></div></section>
 ${confCard}
+      ${M.extras ? M.extras.card() : ''}
       <section class="card about"><div class="card-h"><h3>عن التطبيق</h3></div><p class="muted pad credit"><b>إعداد الطالبة: أسيل عبد الفتاح عراب</b></p><p class="muted pad">مساري الأكاديمي — الإصدار ${esc(M.config.version)}. المصدر: ${esc(D.SOURCE)}. تطبيق غير رسمي، فالمرجع النهائي هو القسم.</p><p class="fine pad">${esc(M.store.sync.note)}</p></section>`;
     },
     after(root) {
@@ -2291,6 +2295,88 @@ ${confCard}
   M.cloud = { card, init, login, logout, reconcile, isSignedIn: () => !!user };
 })();
 
+/* MASARI ACADEMIC — تذكير النسخ الاحتياطي، إعلانات القسم، الخصوصية والمساعدة، الإبلاغ عن خطأ */
+(function () {
+  'use strict';
+  const M = window.Masari, U = M.ui, S = M.store, esc = U.esc, ic = U.ic;
+  const DAY = 864e5, KEY = 'masari.extras';
+  const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const put = o => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(get(), o))); } catch (e) { /* */ } };
+  let ann = null; // أول إعلان صالح
+
+  const hasData = () => { const s = S.state; return !!(s.semesters.length || s.regs.length || s.tasks.length || s.notes.length); };
+  const needBackup = () => {
+    if (!hasData()) return false; const g = get(); const now = Date.now();
+    if (g.snooze && now < g.snooze) return false;
+    if (g.lastExport && now - g.lastExport < 14 * DAY) return false;
+    if (!g.lastExport && !g.firstSeen) { put({ firstSeen: now }); return false; }
+    if (!g.lastExport && now - g.firstSeen < 7 * DAY) return false;
+    return true;
+  };
+
+  function banners() {
+    let h = '';
+    if (ann && get().ann !== ann.id) h += `<section class="notice ann">${ic('info')}<span class="grow"><b>${esc(ann.title || 'إعلان')}</b>${ann.msg ? '<br>' + esc(ann.msg) : ''}</span><button class="linkbtn" data-act="ann-dismiss">إخفاء</button></section>`;
+    if (needBackup()) {
+      const cloud = M.cloud && M.cloud.isSignedIn();
+      h += `<section class="notice warn">${ic('info')}<span class="grow">${cloud ? 'نسخة احتياطية على ملف تضيف أماناً إضافياً لبياناتك.' : 'بياناتك على هذا الجهاز فقط. صدّري نسخة احتياطية حتى لا تضيع إن مُسح المتصفح.'}</span><button class="btn tiny" data-act="bk-now">تصدير</button><button class="linkbtn" data-act="bk-snooze">لاحقاً</button></section>`;
+    }
+    return h;
+  }
+
+  function card() {
+    return `<section class="card"><div class="card-h"><h3>الخصوصية والمساعدة</h3></div>
+      <p class="muted pad">كيف تُحفظ بياناتك، وكيف تبلّغين عن خطأ في مقرر أو متطلب.</p>
+      <div class="row-btns"><button class="btn soft" data-act="help-open">الخصوصية والمساعدة</button><button class="btn ghost" data-act="report-error">أبلغي عن خطأ</button></div></section>`;
+  }
+
+  function helpSheet() {
+    const cloud = !window.MASARI_PRIVATE;
+    U.sheet({
+      title: 'الخصوصية والمساعدة',
+      body: `<div class="help">
+        <h4>أين تُحفظ بياناتك؟</h4>
+        <p>على جهازك داخل المتصفح (فصولك ودرجاتك ومهامك وملاحظاتك). لا يُرسل التطبيق شيئاً إلى أي مكان ما دمتِ لم تسجّلي الدخول.</p>
+        ${cloud ? `<h4>إن سجّلتِ الدخول بحساب Google</h4>
+        <p>تُحفظ نسخة من بياناتك الدراسية مع اسمك وبريدك في خدمة Firebase التابعة للتطبيق، لتُستعاد على أي جهاز ولإحصاء عدد المشتركات. صاحبة التطبيق تستطيع تقنياً الاطلاع عليها من لوحة الخدمة، ولا تُباع ولا تُشارك مع أحد.</p>
+        <p>يمكنك في أي وقت حذفها من «الحساب والمزامنة» ← «حذف بياناتي من السحابة»، أو تسجيل الخروج.</p>` : ''}
+        <h4>حدود التطبيق</h4>
+        <p>التطبيق غير رسمي وصُنع لمساعدتك على التخطيط. المرجع النهائي للمتطلبات والتسجيل والمعدل هو القسم والكلية. إن رأيتِ اختلافاً فأبلغي عنه.</p>
+        <h4>الإبلاغ عن خطأ</h4>
+        <p>اضغطي «أبلغي عن خطأ» وأرسلي النص الذي يُجهَّز لك لصاحبة التطبيق.</p></div>`,
+      footer: `<button class="btn primary" data-act="report-error">أبلغي عن خطأ</button>`
+    });
+  }
+
+  async function report() {
+    const h = location.hash.replace('#', '') || 'home';
+    const text = `بلاغ عن خطأ — مساري الأكاديمي\nالصفحة: ${h}\nالإصدار: ${M.config.version}\nالجهاز: ${(navigator.userAgent || '').slice(0, 120)}\n\nوصف المشكلة (اكتبي هنا اسم المقرر وما الذي ظهر وما المتوقع):\n`;
+    try { if (navigator.share) { await navigator.share({ title: 'بلاغ عن خطأ', text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); U.toast('نُسخ نص البلاغ. الصقيه في رسالة وأرسليه لصاحبة التطبيق.', 'success'); }
+    catch (e) { U.sheet({ title: 'نص البلاغ', body: `<textarea class="note-area" readonly rows="8" style="width:100%">${esc(text)}</textarea><p class="fine">حدّدي النص وانسخيه، ثم أرسليه لصاحبة التطبيق.</p>` }); }
+  }
+
+  M.acts['bk-now'] = () => { M.acts['export'](); };
+  M.acts['bk-snooze'] = () => { put({ snooze: Date.now() + 7 * DAY }); S.emit(); };
+  M.acts['ann-dismiss'] = () => { if (ann) put({ ann: ann.id }); S.emit(); };
+  M.acts['help-open'] = helpSheet;
+  M.acts['report-error'] = () => { if (U.sheetOpen()) U.closeSheet(); report(); };
+  const origExport = M.acts['export'];
+  if (origExport) M.acts['export'] = function () { const r = origExport.apply(this, arguments); put({ lastExport: Date.now(), snooze: 0 }); setTimeout(() => S.emit(), 50); return r; };
+
+  async function loadAnnouncements() {
+    if (window.MASARI_PRIVATE || !/^https?:$/.test(location.protocol) || !navigator.onLine) return;
+    try {
+      const r = await fetch('control.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const j = await r.json(); const today = new Date().toISOString().slice(0, 10);
+      const a = ((j && j.announcements) || []).find(x => x && x.id && (x.title || x.msg) && (!x.until || x.until >= today));
+      ann = a ? { id: String(a.id).slice(0, 40), title: String(a.title || '').slice(0, 80), msg: String(a.msg || '').slice(0, 300) } : null;
+      if (ann && get().ann !== ann.id) S.emit();
+    } catch (e) { /* بلا إنترنت أو بلا ملف: لا إعلانات */ }
+  }
+  M.extras = { banners, card, init() { if (!get().firstSeen && hasData()) put({ firstSeen: Date.now() }); loadAnnouncements(); } };
+})();
+
 /* MASARI ACADEMIC — الموجّه والتنقل وتشغيل التطبيق */
 (function () {
   const M = window.Masari = window.Masari || {};
@@ -2372,6 +2458,7 @@ ${confCard}
     const wait = setInterval(() => { if (U.$('#splash').hidden) { clearInterval(wait); } }, 200);
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) { navigator.serviceWorker.register('sw.js').catch(() => { /* اختياري */ }); }
     if (M.cloud) M.cloud.init();
+    if (M.extras) M.extras.init();
     window.addEventListener('online', () => U.toast('عاد الاتصال بالإنترنت.', 'info'));
     window.addEventListener('offline', () => U.toast('أنتِ دون إنترنت. التطبيق يعمل ولا تضيع بياناتك.', 'info'));
   }

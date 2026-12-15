@@ -1,5 +1,5 @@
 /* MASARI ACADEMIC — Service Worker: يخزّن ملفات التطبيق بعد أول تحميل ليعمل دون إنترنت */
-const VERSION = 'masari-v1.3.0';
+const VERSION = 'masari-v1.4.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -21,6 +21,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.endsWith('/control.json')) { e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('{}', { headers: { 'content-type': 'application/json' } }))); return; }
   // الصفحات: الشبكة أولاً ثم الكاش (لتصل التحديثات)، وبدون إنترنت يُعرض الكاش
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
