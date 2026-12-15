@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <style>
 
 :root, :root[data-masari-theme="green"] {
@@ -194,6 +194,16 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
 @media (max-width:380px) { .cmp { grid-template-columns:1fr; } }
 .card > .btn { margin:0 16px 16px; width:calc(100% - 32px); } .card > .linkbtn { display:block; margin:0 16px 14px; }
 .btn:disabled { opacity:.55; pointer-events:none; }
+
+
+.splash { place-items:start center; padding-block:max(28px,env(safe-area-inset-top,0px)) 24px; } .splash-in { gap:0; animation:none; } .splash-logo { animation:none; margin-bottom:10px; }
+.sp-head { display:flex; flex-direction:column; align-items:center; margin-bottom:18px; } .sp-head h1 { font-size:1.7rem; } .sp-head .dept { margin:8px 0 0; }
+.sp-card { width:100%; background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:18px 16px; display:flex; flex-direction:column; gap:10px; text-align:start; box-shadow:0 8px 28px rgba(0,0,0,.06); }
+.sp-card .tagline { color:var(--muted); font-size:.92rem; line-height:1.7; text-align:center; margin:0 0 4px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+.sp-card .ask { margin-top:8px; } .sp-or { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.82rem; margin-top:6px; } .sp-or::before, .sp-or::after { content:""; flex:1; height:1px; background:var(--line); }
+.sp-alt { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .sp-alt .btn { min-height:46px; } .sp-alt .btn:only-child { grid-column:1/-1; }
+.sp-foot { margin-top:16px; text-align:center; } .sp-foot .fine { margin:0 0 8px; line-height:1.7; } .sp-foot .credit-line { margin:0; }
+.ovbtn { border:1px solid var(--primary); color:var(--primary); background:transparent; border-radius:10px; padding:4px 10px; font-size:.78rem; flex:none; cursor:pointer; opacity:1; } .pick.locked .ovbtn { pointer-events:auto; }
 
 </style>
 </head>
@@ -467,7 +477,9 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
       if (passed.has(id)) { (exempt ? warnings : errors).push(`${tag}: مجتاز سابقاً.`); return; }
       if (elsewhere.has(id)) errors.push(`${tag}: مسجل في فصل آخر ولم تُرصد نتيجته.`);
       const missing = c.prereq.filter(q => !passed.has(q));
-      if (missing.length) {
+      if (missing.length && !exempt && (sem.overrides || []).includes(id)) {
+        warnings.push(`${tag}: مفتوح بالتجاوز رغم عدم استيفاء (${missing.map(q => byId[q].code).join('، ')}).`);
+      } else if (missing.length) {
         const txt = `${tag}: لم تُستوفَ المتطلبات (${missing.map(q => byId[q].code).join('، ')}).`;
         (exempt ? warnings : errors).push(txt);
       }
@@ -740,7 +752,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     if (Array.isArray(r.gradeBands)) R.gradeBands = r.gradeBands.map(b => ({ min: Number(b.min), label: str(b.label, 20), points: Number(b.points) })).filter(b => isFinite(b.min) && isFinite(b.points));
     const base = x => ({ id: str(x.id, 40) || uid(), sample: !!x.sample, createdAt: Number(x.createdAt) || Date.now(), updatedAt: Number(x.updatedAt) || Date.now() });
     const arr = k => Array.isArray(raw[k]) ? raw[k].filter(x => x && typeof x === 'object') : [];
-    d.semesters = arr('semesters').map(x => Object.assign(base(x), { name: str(x.name, 80), state: x.state === 'approved' ? 'approved' : 'draft', exempt: !!x.exempt }));
+    d.semesters = arr('semesters').map(x => Object.assign(base(x), { name: str(x.name, 80), state: x.state === 'approved' ? 'approved' : 'draft', exempt: !!x.exempt, overrides: Array.isArray(x.overrides) ? x.overrides.filter(v => typeof v === 'string').slice(0, 80) : [] }));
     const semIds = new Set(d.semesters.map(x => x.id));
     const nOrNull = v => (v === null || v === '' || v === undefined || isNaN(Number(v))) ? null : Number(v);
     d.regs = arr('regs').filter(x => semIds.has(x.semId) && M.logic.course(x.courseId)).map(x => Object.assign(base(x), { semId: x.semId, courseId: x.courseId,
@@ -1047,23 +1059,28 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     const root = U.$('#splash'); const st = S(); const first = !st.settings.onboarded;
     root.hidden = false;
     root.innerHTML = `<div class="splash-in">
-      <div class="splash-logo">${U.logo(120)}</div>
-      <h1>مساري الأكاديمي</h1><p class="en">MASARI ACADEMIC</p>
-      <p class="dept">قسم الأحياء · كلية التربية · جامعة طرابلس</p>
-      ${first ? `<p class="tagline">خطّطي لمسارك الدراسي، وتابعي درجاتك ومعدلك وما تبقى لك، في مكان واحد.</p>
-        <form class="splash-form" id="splash-form">
+      <header class="sp-head">
+        <div class="splash-logo">${U.logo(96)}</div>
+        <h1>مساري الأكاديمي</h1><p class="en">MASARI ACADEMIC</p>
+        <p class="dept">قسم الأحياء · كلية التربية · جامعة طرابلس</p>
+      </header>
+      ${first ? `<form class="sp-card splash-form" id="splash-form">
+          <p class="tagline">خطّطي لمسارك الدراسي، وتابعي درجاتك ومعدلك وما تبقى لك، في مكان واحد.</p>
           <label for="sp-name">اسمك <small>(اختياري)</small></label>
           <input id="sp-name" name="name" maxlength="60" autocomplete="name" placeholder="مثال: سارة">
           <p class="ask">من أين تبدأين؟</p>
           <button class="opt primary" type="submit"><b>أنا في أول فصل لي</b><span>أبدأ من الصفر وأسجّل مقررات فصلي الأول</span></button>
           <button class="opt" type="button" data-act="splash-mid"><b>أكملتُ فصولاً سابقة</b><span>أُدخل فصولي ودرجاتي وأكمل من حيث وصلت</span></button>
-          <button class="linkbtn" type="button" data-act="splash-restore">لديّ ملف نسخة محفوظة، استعيديه</button>
-          <button class="linkbtn" type="button" data-act="splash-google">الدخول بحساب Google لاستعادة بياناتي</button>
+          <div class="sp-or"><span>أو استعيدي بياناتك</span></div>
+          <div class="sp-alt">
+            <button class="btn soft" type="button" data-act="splash-restore">من ملف محفوظ</button>
+            ${window.MASARI_PRIVATE ? '' : '<button class="btn soft" type="button" data-act="splash-google">بحساب Google</button>'}
+          </div>
           <input type="file" id="sp-import" accept="application/json,.json" hidden>
           
-          <p class="fine">تُحفظ بياناتك على هذا الجهاز، ولا تُرفع إلى السحابة إلا إن سجّلتِ الدخول بحساب Google. يعمل التطبيق دون إنترنت بعد التحميل الأول.</p>
-          <p class="credit-line">إعداد الطالبة: أسيل عبد الفتاح عراب</p>
-        </form>`
+        </form>
+        <footer class="sp-foot"><p class="fine">تُحفظ بياناتك على هذا الجهاز، ولا تُرفع إلى السحابة إلا إن سجّلتِ الدخول بحساب Google. يعمل التطبيق دون إنترنت بعد التحميل الأول.</p>
+          <p class="credit-line">إعداد الطالبة: أسيل عبد الفتاح عراب</p></footer>`
         : `<div class="splash-load">${U.bar(100, 'thin')}</div><button class="btn primary lg" data-act="splash-go">متابعة</button>`}
     </div>`;
     U.animate(root);
@@ -1092,7 +1109,7 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
         e.preventDefault(); const n = U.$('#sp-name').value.trim().slice(0, 60);
         M.startNew(n); location.hash = 'register'; U.sound.play('success'); finish();
       });
-    } else { setTimeout(() => { if (!root.hidden && !root.classList.contains('out')) M.acts['splash-go'](); }, 1700); }
+    } else { setTimeout(() => { if (!root.hidden && !root.classList.contains('out')) M.acts['splash-go'](); }, 250); }
   };
 
   // ───────── الرئيسية
@@ -1272,6 +1289,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     const ids = new Set(visible.map(c => c.id)); const lvl = {};
     const lv = c => lvl[c.id] != null ? lvl[c.id] : (lvl[c.id] = c.prereq.length ? 1 + Math.max(...c.prereq.map(q => lv(L.course(q)))) : 0);
     visible.forEach(lv);
+    const LAST = ['Bio436', 'EPsy420'];
+    if (visible.some(c => LAST.includes(c.id))) { const mx = Math.max(0, ...visible.filter(c => !LAST.includes(c.id)).map(c => lvl[c.id])); LAST.forEach(id => { if (lvl[id] != null) lvl[id] = mx + 1; }); }
     const used = Array.from(new Set(visible.map(c => lvl[c.id]))).sort((a, b) => a - b); const remap = {}; used.forEach((v, i) => { remap[v] = i; });
     const cols = used.map(() => []);
     visible.slice().sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat) || a.code.localeCompare(b.code, 'ar')).forEach(c => cols[remap[lvl[c.id]]].push(c));
@@ -1381,10 +1400,11 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
     return D.COURSES.filter(c => (rcat === 'all' || c.cat === rcat) && (!q || (c.code + c.codeEn + c.name).replace(/\s+/g, '').includes(q))).map(c => {
       const per = st.per[c.id]; const mine = pick.has(c.id);
       const passed = st.passed.has(c.id) && !mine; const missing = per.missing;
-      const locked = (passed || (missing.length && !sem.exempt)) && !mine;
+      const ov = (sem.overrides || []).includes(c.id);
+      const locked = (passed || (missing.length && !sem.exempt && !ov)) && !mine;
       const why = passed ? 'مجتاز' : missing.length ? 'يتطلب: ' + missing.map(m => L.course(m).code).join('، ') : '';
       return `<label class="pick ${mine ? 'on' : ''} ${locked ? 'locked' : ''}"><input type="checkbox" data-act-change="reg-pick" data-id="${c.id}" ${mine ? 'checked' : ''} ${locked || approved ? 'disabled' : ''} aria-label="${esc(c.name)}">
-        <span class="box">${ic('check', 14)}</span><span class="crow-main"><b>${esc(c.name)}</b><small>${esc(c.code)} · ${c.units} وحدة${why ? ' · ' + esc(why) : ''}${c.unresolved.length ? ' · ⚠ متطلب غير مطابق' : ''}</small></span>${locked ? ic(passed ? 'check' : 'lock', 16) : ''}</label>`;
+        <span class="box">${ic('check', 14)}</span><span class="crow-main"><b>${esc(c.name)}</b><small>${esc(c.code)} · ${c.units} وحدة${why ? ' · ' + esc(why) : ''}${ov && missing.length ? ' · بالتجاوز' : ''}${c.unresolved.length ? ' · ⚠ متطلب غير مطابق' : ''}</small></span>${locked ? ic(passed ? 'check' : 'lock', 16) : ''}${locked && !passed && !approved ? `<button type="button" class="ovbtn" data-act="reg-override" data-id="${c.id}">تجاوز</button>` : ''}</label>`;
     }).join('') || U.empty('لا توجد مقررات مطابقة.', 'search');
   }
   M.pages.register = {
@@ -1424,6 +1444,13 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
       Array.from(pick).forEach(id => { if (!rec.includes(id)) s.regs.push({ id: M.store.uid(), semId: sem.id, courseId: id, cw: null, final: null, sample: false, createdAt: Date.now(), updatedAt: Date.now() }); });
     }, true);
     U.sound.play('tap'); refreshReg();
+  };
+  M.acts['reg-override'] = async el => {
+    const sem = currentSem(); if (!sem || sem.state === 'approved') return; const id = el.dataset.id; const c = L.course(id);
+    const miss = L.computeStatuses(S()).per[id].missing.map(m => L.course(m).code).join('، ');
+    if (!(await U.confirm({ title: 'فتح المقرر بالتجاوز', msg: `«${c.name}» يتطلب ${miss} ولم يُسجَّل ناجحاً. سيُفتح لك هذا المقرر في هذا الفصل مع تنبيه. تأكدي من موافقة القسم على ذلك.`, ok: 'فتح بالتجاوز' }))) return;
+    M.store.commit(s => { const x = s.semesters.find(q => q.id === sem.id); x.overrides = (x.overrides || []).filter(v => v !== id).concat(id); }, true);
+    M.changes['reg-pick']({ checked: true, dataset: { id } }); U.toast('تم فتح المقرر بالتجاوز.', 'info');
   };
   M.acts['r-cat'] = el => { rcat = el.dataset.v; M.go(null, true); };
   M.acts['reg-clear'] = async () => { if (!pick.size) return; if (await U.confirm({ title: 'مسح الاختيار', msg: 'سيُزال كل ما اخترتِه في هذا الفصل.', ok: 'مسح', danger: true })) { pick.clear(); M.store.commit(s => { s.regs = s.regs.filter(r => r.semId !== curSem); }); } };
@@ -2052,6 +2079,7 @@ ${confCard}
    قاعدة البيانات: users/{uid} (قواعد الأمان تسمح لكل مستخدمة بوثيقتها فقط). */
 (function () {
   'use strict';
+  if (window.MASARI_PRIVATE) return; // النسخة الخاصة: بلا حساب ولا سحابة
   const M = window.Masari, U = M.ui, S = M.store, esc = U.esc;
 
   const FIREBASE = {
