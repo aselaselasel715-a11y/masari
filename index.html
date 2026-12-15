@@ -601,7 +601,8 @@ main#view { max-width:760px; margin:0 auto; padding:14px 16px 96px; outline:none
   L.suggest = (state, target) => {
     const sm = L.summary(state), st = sm.st, r = state.rules, passed = st.passed;
     const electivesLeft = Math.max(0, r.electiveCount - sm.electivesPassed);
-    const pool = COURSES.filter(c => ['available', 'failed'].includes(st.per[c.id].status))
+    const dr = state.semesters.find(x => x.state === 'draft'); const nextOrd = dr ? L.semOrdinal(state, dr.id) : state.semesters.length + 1;
+    const pool = COURSES.filter(c => ['available', 'failed'].includes(st.per[c.id].status) && (!c.minSem || nextOrd >= c.minSem))
       .map(c => ({ c, score: L.blocked(c.id, passed).length + (st.per[c.id].status === 'failed' ? 3 : 0) + (c.cat === 'elective' ? -4 : 2) }))
       .sort((a, b) => b.score - a.score || a.c.code.localeCompare(b.c.code, 'ar'));
     const want = Math.min(r.maxUnits, Math.max(r.minUnits, target || r.minUnits)); const ids = []; let units = 0, el = 0;
